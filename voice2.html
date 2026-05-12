@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8" />
+  <title>Smart Farmer Assistance (AI)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <style>
+:root{
+  --bg1:#0b1020; 
+  --bg2:#0f1b2d; 
+  --border:rgba(255,255,255,0.15);
+  --accent:#00e5ff; 
+  --accent2:#6c63ff; 
+  --text:#eaf4ff; 
+  --muted:#9fb3c8;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family: Segoe UI, system-ui, sans-serif;
+  min-height:100vh;
+  color:var(--text);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #142c4a 0%, transparent 60%),
+    radial-gradient(900px 600px at 90% 10%, #1a3b5f 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg1), var(--bg2));
+}
+
+/* Header + layout */
+.langbar{
+  max-width:1200px;
+  margin:10px auto 0;
+  padding:0 20px;
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  position:sticky;
+  top:10px;
+  z-index:9999;
+}
+header{
+  max-width:1200px;
+  margin:auto;
+  padding:30px 20px;
+  text-align:center;
+}
+header h1{margin:0;}
+header p{color:var(--muted)}
+.container{
+  max-width:1200px;
+  margin:20px auto;
+  padding:0 20px;
+  display:grid;
+  grid-template-columns: repeat(4,1fr);
+  gap:20px;
+}
+@media(max-width:1000px){ .container{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){ .container{grid-template-columns:1fr}}
+
+/* Cards */
+.card{
+  background:rgba(255,255,255,0.08);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:20px;
+  box-shadow:0 15px 30px rgba(0,0,0,.3);
+  transition:.25s ease;
+}
+.card:hover{ box-shadow: 0 25px 40px rgba(0,0,0,.5); }
+
+/* Inputs + buttons */
+input, button{
+  width:100%;
+  padding:10px;
+  margin:6px 0;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:rgba(255,255,255,0.08);
+  color:#fff;
+}
+button{cursor:pointer;font-weight:600}
+.btn-primary{background:linear-gradient(135deg, var(--accent), var(--accent2));border:none;}
+.btn-ghost{border:1px dashed var(--border)}
+.btn-speak{background:rgba(0,229,255,0.2)}
+.result{
+  margin-top:8px;
+  padding:10px;
+  background:rgba(0,0,0,0.4);
+  border-left:4px solid var(--accent);
+  border-radius:8px;
+}
+
+/* Custom dropdown UI */
+.dropdown{ position:relative; width:180px; }
+.dd-btn{
+  width:100%; text-align:left; padding:10px 12px; border-radius:10px;
+  border:1px solid var(--border); background:rgba(255,255,255,0.12);
+  color:#fff; cursor:pointer;
+}
+.dd-menu{
+  position:absolute;
+  top:110%;
+  left:0;
+  right:0;
+  background:#0f1b2d;
+  border:1px solid var(--border);
+  border-radius:12px;
+  box-shadow:0 15px 40px rgba(0,0,0,.6);
+  display:none;
+  z-index:999999;
+
+  /* ADD THESE */
+  max-height:220px;
+  overflow-y:auto;
+}
+.dd-menu div{ padding:10px 12px; cursor:pointer; }
+.dd-menu div:hover{ background:rgba(255,255,255,0.1); }
+.dropdown.open .dd-menu{ display:block; }
+
+footer{
+  text-align:center; padding:20px; color:#9fb3c8; font-size:14px;
+}
+  </style>
+</head>
+
+<body>
+
+<!-- Language -->
+<div class="langbar">
+  <label>🌐 Language</label>
+  <div class="dropdown" id="langDD">
+    <button class="dd-btn" onclick="toggleDD('langDD')">English</button>
+    <div class="dd-menu">
+      <div onclick="setLang('en-IN','English')">English</div>
+      <div onclick="setLang('hi-IN','Hindi')">Hindi</div>
+      <div onclick="setLang('te-IN','Telugu')">Telugu</div>
+    </div>
+  </div>
+</div>
+<input type="hidden" id="langSelect" value="en-IN">
+
+<header>
+  <h1>🤖🌱 Smart Farmer Assistance (AI)</h1>
+  <p>Crop Disease • Smart Irrigation • Market Insights • Voice AI</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>📸 Crop Disease Detection</h2>
+    <input type="file" id="cropImage">
+    <button class="btn-primary" onclick="detectDisease()">Analyze</button>
+    <button class="btn-speak" onclick="speakText('diseaseResult')">🔊 Speak</button>
+    <div id="diseaseLoading" style="display:none">⏳ Analyzing...</div>
+    <div id="diseaseResult" class="result" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>💬 Farmer Advisory</h2>
+    <input type="text" id="farmerQuery" placeholder="Describe your problem">
+    <button class="btn-ghost" onclick="startVoice('farmerQuery')">🎙️ Speak</button>
+    <button class="btn-primary" onclick="getFarmerAdvice()">Ask AI</button>
+    <button class="btn-speak" onclick="speakText('adviceResult')">🔊 Speak</button>
+    <div id="adviceLoading" style="display:none">🤖 AI analyzing farmer query...</div>
+    <div id="adviceResult" class="result" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>💧 Smart Irrigation</h2>
+    <input id="soil" type="number" min="0" max="100" placeholder="Soil Moisture (%)">
+   <input id="temp" type="number" min="0" max="60" placeholder="Temperature (°C)">
+    <button class="btn-primary" onclick="predictIrrigation()">Predict</button>
+    <button class="btn-speak" onclick="speakText('irrigationResult')">🔊 Speak</button>
+    <div id="irrigationLoading" style="display:none">⏳ AI is predicting...</div>
+    <div id="irrigationResult" class="result" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>📈 Market Insights</h2>
+    <div class="dropdown" id="cropDD">
+      <button class="dd-btn" onclick="toggleDD('cropDD')">Rice</button>
+     <div class="dd-menu">
+
+<div onclick="setCrop('Rice')">Rice</div>
+<div onclick="setCrop('Wheat')">Wheat</div>
+<div onclick="setCrop('Tomato')">Tomato</div>
+<div onclick="setCrop('Onion')">Onion</div>
+<div onclick="setCrop('Maize')">Maize</div>
+<div onclick="setCrop('Cotton')">Cotton</div>
+
+<div onclick="setCrop('Chilli')">Chilli</div>
+<div onclick="setCrop('Groundnut')">Groundnut</div>
+<div onclick="setCrop('Sunflower')">Sunflower</div>
+<div onclick="setCrop('Soybean')">Soybean</div>
+<div onclick="setCrop('Potato')">Potato</div>
+<div onclick="setCrop('Banana')">Banana</div>
+<div onclick="setCrop('Mango')">Mango</div>
+<div onclick="setCrop('Grapes')">Grapes</div>
+<div onclick="setCrop('Sugarcane')">Sugarcane</div>
+
+<div onclick="setCrop('Brinjal')">Brinjal</div>
+<div onclick="setCrop('Cabbage')">Cabbage</div>
+<div onclick="setCrop('Carrot')">Carrot</div>
+<div onclick="setCrop('Turmeric')">Turmeric</div>
+<div onclick="setCrop('Ginger')">Ginger</div>
+
+<div onclick="setCrop('Green Gram')">Green Gram</div>
+<div onclick="setCrop('Black Gram')">Black Gram</div>
+<div onclick="setCrop('Red Gram')">Red Gram</div>
+<div onclick="setCrop('Mustard')">Mustard</div>
+<div onclick="setCrop('Barley')">Barley</div>
+<div onclick="setCrop('Millet')">Millet</div>
+<div onclick="setCrop('Paddy')">Paddy</div>
+
+</div>
+    </div>
+    <input type="hidden" id="crop" value="Rice">
+
+    <button class="btn-primary" onclick="getMarketPrice()">Get Price</button>
+    <button class="btn-speak" onclick="speakText('priceResult')">🔊 Speak</button>
+    <div id="marketLoading" style="display:none">⏳ Fetching market data...</div>
+    <div id="priceResult" class="result" style="display:none"></div>
+	<canvas id="priceChart" style="margin-top:15px;"></canvas>
+  </div>
+
+</div>
+
+<footer>Mini Project – BTech CSE (AI Farmer Assistance)</footer>
+
+<script>
+function toggleDD(id){
+  document.querySelectorAll('.dropdown').forEach(d => d.id!==id && d.classList.remove('open'));
+  document.getElementById(id).classList.toggle('open');
+}
+function setLang(code,label){
+  langSelect.value=code; langDD.querySelector('.dd-btn').innerText=label; langDD.classList.remove('open');
+}
+function setCrop(crop){
+  document.getElementById('crop').value=crop;
+  cropDD.querySelector('.dd-btn').innerText=crop;
+  cropDD.classList.remove('open');
+}
+document.addEventListener('click',e=>{
+  document.querySelectorAll('.dropdown').forEach(d=>!d.contains(e.target)&&d.classList.remove('open'));
+});
+</script>
+
+<script>
+async function detectDisease() {
+  const fileInput = document.getElementById("cropImage");
+  if (!fileInput.files[0]) {
+    alert("Please upload a crop image first.");
+    return;
+  }
+
+  document.getElementById("diseaseLoading").style.display = "block";
+
+  try {
+    const formData = new FormData();
+    formData.append("image", fileInput.files[0]);
+
+    const res = await fetch("http://127.0.0.1:5000/api/disease", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+
+    document.getElementById("diseaseLoading").style.display = "none";
+    document.getElementById("diseaseResult").style.display = "block";
+
+    if (data.error) {
+      document.getElementById("diseaseResult").innerHTML = "❌ " + data.error;
+      return;
+    }
+
+    document.getElementById("diseaseResult").innerHTML =
+      `🧠 <b>AI Result:</b> ${data.disease}<br>
+       📌 <b>Action:</b> ${data.tip}<br>
+       🎯 <b>Confidence:</b> ${data.confidence}`;
+  } catch (err) {
+    document.getElementById("diseaseLoading").style.display = "none";
+    alert("Crop Disease API not reachable. Start backend server.");
+    console.error(err);
+  }
+}
+
+async function predictIrrigation() {
+  const soil = document.getElementById("soil").value;
+  const temp = document.getElementById("temp").value;
+  if (soil < 0 || soil > 100) {
+  alert("Soil moisture must be between 0 and 100%");
+  return;
+}
+
+if (temp < -10 || temp > 60) {
+  alert("Enter a realistic temperature value.");
+  return;
+}
+  if (!soil || !temp) {
+    alert("Enter soil moisture and temperature.");
+    return;
+  }
+document.getElementById("irrigationLoading").style.display = "block";
+  const res = await fetch("http://127.0.0.1:5000/api/irrigation", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ soil, temp })
+  });
+
+  const data = await res.json();
+document.getElementById("irrigationLoading").style.display = "none";
+  document.getElementById("irrigationResult").style.display = "block";
+  document.getElementById("irrigationResult").innerHTML =
+  `🧠 <b>AI Prediction:</b> Soil moisture is ${soil}% and temperature is ${temp}°C. <br>
+   💧 <b>Water Need Score:</b> ${data.water_need_score} / 100 <br>
+   📌 <b>Advice:</b> ${data.result}`;
+}
+
+let chartInstance = null;
+
+async function getMarketPrice() {
+  const crop = document.getElementById("crop").value;
+  document.getElementById("marketLoading").style.display = "block";
+
+  const res = await fetch("http://127.0.0.1:5000/api/market", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ crop })
+  });
+
+  const data = await res.json();
+
+  document.getElementById("marketLoading").style.display = "none";
+  document.getElementById("priceResult").style.display = "block";
+
+  document.getElementById("priceResult").innerHTML =
+    `🧠 <b>Current Price:</b> ₹${data.current_price} ${data.unit}<br>
+     📈 <b>Predicted Price:</b> ₹${data.predicted_price} ${data.unit}<br>
+     🔁 <b>Trend:</b> ${data.trend}`;
+
+  // ===== CHART =====
+  const ctx = document.getElementById("priceChart").getContext("2d");
+
+  if (chartInstance) {
+    chartInstance.destroy();
+  }
+
+  chartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: ["Day-6","Day-5","Day-4","Day-3","Day-2","Yesterday","Today"],
+      datasets: [{
+        label: `${crop} Market Price`,
+        data: data.history,
+        tension: 0.4,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: "white" } }
+      },
+      scales: {
+        x: { ticks: { color: "white" } },
+        y: { ticks: { color: "white" } }
+      }
+    }
+  });
+}
+
+
+  // 🎙️ Voice Input (Multilingual)
+
+function getSelectedLang() {
+  return document.getElementById("langSelect").value;
+}
+
+function startVoice(targetId) {
+  if (!('webkitSpeechRecognition' in window)) {
+    alert("Voice recognition works only in Chrome.");
+    return;
+  }
+
+  const lang = document.getElementById("langSelect").value; // en-IN / hi-IN / te-IN
+
+  const recognition = new webkitSpeechRecognition();
+  recognition.lang = lang;
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onresult = function(event) {
+    const spokenText = event.results[0][0].transcript.trim();
+
+    // 1️⃣ Farmer Chat – full sentence in selected language
+    if (targetId === "farmerQuery") {
+      document.getElementById("farmerQuery").value = spokenText;
+      return;
+    }
+
+    // 2️⃣ Crop Name (Market) – multilingual mapping
+    if (targetId === "crop") {
+      const lower = spokenText.toLowerCase();
+      const map = {
+        // Rice
+        "rice":"Rice","चावल":"Rice","బియ్యం":"Rice",
+        // Wheat
+        "wheat":"Wheat","गेहूं":"Wheat","గోధుమ":"Wheat",
+        // Tomato
+        "tomato":"Tomato","टमाटर":"Tomato","టమాటా":"Tomato",
+        // Onion
+        "onion":"Onion","प्याज":"Onion","ఉల్లిపాయ":"Onion",
+        // Maize
+        "maize":"Maize","मक्का":"Maize","మొక్కజొన్న":"Maize",
+        // Cotton
+        "cotton":"Cotton","कपास":"Cotton","పత్తి":"Cotton"
+      };
+
+      const found = Object.keys(map).find(k => lower.includes(k));
+      if (found) {
+        document.getElementById("crop").value = map[found];
+      } else {
+        alert("Crop not recognized. Speak clearly (Rice / Wheat / Tomato / Onion / Maize / Cotton).");
+      }
+      return;
+    }
+
+    // 3️⃣ Numbers (Soil moisture / Temperature) – all languages
+    const number = spokenText.match(/\d+(\.\d+)?/);
+    if (number) {
+      document.getElementById(targetId).value = number[0];
+    } else {
+      alert("Please speak numbers clearly (e.g., 25, 30 degrees).");
+    }
+  };
+
+  recognition.onerror = e => alert("Mic error: " + e.error);
+  recognition.start();
+}
+
+
+  // 🔊 Voice Output (Text-to-Speech)
+
+
+function getSelectedLang() {
+  return document.getElementById("langSelect").value;
+}
+
+// Full sentence NLP Translation (feels more real AI)
+function nlpTranslate(text, lang) {
+  const MAP = {
+    "hi-IN": {
+      "AI Result:": "एआई परिणाम:",
+      "Action:": "उपाय:",
+      "Confidence:": "विश्वसनीयता:",
+      "AI Prediction:": "एआई सुझाव:",
+      "AI Insight:": "एआई जानकारी:",
+      "Healthy Crop": "फसल स्वस्थ है",
+      "Leaf Blight": "पत्तों में झुलसा रोग",
+      "Powdery Mildew": "पाउडरी मिल्ड्यू रोग",
+      "Bacterial Spot": "बैक्टीरियल स्पॉट रोग",
+      "Immediate irrigation required.": "तुरंत सिंचाई आवश्यक है।",
+      "Schedule controlled irrigation.": "नियंत्रित सिंचाई करें।",
+      "No irrigation needed now.": "अभी सिंचाई की जरूरत नहीं है।",
+      "Predicted market price for": "अनुमानित बाजार मूल्य",
+      "is": "है",
+      "₹/quintal": "रुपये प्रति क्विंटल",
+	  "Current Price": "वर्तमान मूल्य",
+      "Predicted Price": "अनुमानित मूल्य",
+      "Trend": "रुझान",
+      "Rising": "बढ़ रहा है",
+       "Falling": "कम हो रहा है",
+       "Advice": "सलाह",
+       "Diagnosis": "समस्या का विश्लेषण"
+    },
+    "te-IN": {
+      "AI Result:": "ఏఐ ఫలితం:",
+      "Action:": "చర్య:",
+      "Confidence:": "నమ్మకం:",
+      "AI Prediction:": "ఏఐ సూచన:",
+      "AI Insight:": "ఏఐ సమాచారం:",
+      "Healthy Crop": "పంట ఆరోగ్యంగా ఉంది",
+      "Leaf Blight": "లీఫ్ బ్లైట్ వ్యాధి",
+      "Powdery Mildew": "పౌడరీ మిల్డ్యూ వ్యాధి",
+      "Bacterial Spot": "బ్యాక్టీరియల్ స్పాట్ వ్యాధి",
+      "Immediate irrigation required.": "తక్షణమే నీరు అవసరం.",
+      "Schedule controlled irrigation.": "నియంత్రిత నీరు అవసరం.",
+      "No irrigation needed now.": "ప్రస్తుతం నీరు అవసరం లేదు.",
+      "Predicted market price for": "అంచనా మార్కెట్ ధర",
+      "is": "ఉంది",
+      "₹/quintal": "రూ. క్వింటాల్ కు"
+    }
+  };
+
+  if (!MAP[lang]) return text;
+
+  let out = text;
+  Object.keys(MAP[lang]).forEach(key => {
+    out = out.replaceAll(key, MAP[lang][key]);
+  });
+  return out;
+}
+
+// Ensure voices are loaded
+let VOICES = [];
+speechSynthesis.onvoiceschanged = () => {
+  VOICES = speechSynthesis.getVoices();
+};
+
+function speakText(resultId) {
+  const el = document.getElementById(resultId);
+  if (!el || el.style.display === "none") {
+    alert("Run AI first to get a result.");
+    return;
+  }
+
+  let text = el.innerText.replace(/🧠|📌|🎯/g, "");
+  const lang = getSelectedLang();
+
+  // NLP translation layer
+  const finalText = nlpTranslate(text, lang);
+
+  const utterance = new SpeechSynthesisUtterance(finalText);
+  utterance.lang = lang;
+
+  const matchedVoice = VOICES.find(v => v.lang === lang) 
+                    || VOICES.find(v => v.lang.startsWith(lang.split("-")[0]));
+
+  if (matchedVoice) utterance.voice = matchedVoice;
+
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
+}
+
+
+async function getFarmerAdvice() {
+  const query = document.getElementById("farmerQuery").value.trim();
+  if (!query) {
+    alert("Please type or speak your problem.");
+    return;
+  }
+
+  document.getElementById("adviceLoading").style.display = "block";
+
+  try {
+    const res = await fetch("http://127.0.0.1:5000/api/advice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query })
+    });
+
+    const data = await res.json();
+    document.getElementById("adviceLoading").style.display = "none";
+    document.getElementById("adviceResult").style.display = "block";
+    document.getElementById("adviceResult").innerHTML =
+  `🧠 <b>AI Diagnosis:</b> ${data.disease}<br>
+   📌 <b>Advice:</b> ${data.advice}`;
+
+// speak after showing result
+setTimeout(() => speakText("adviceResult"), 500);
+  } catch (e) {
+    alert("Advisor service not reachable. Start backend.");
+  }
+}
+
+function toggleDD(id){
+  document.querySelectorAll('.dropdown').forEach(d => {
+    if(d.id !== id) d.classList.remove('open');
+  });
+  document.getElementById(id).classList.toggle('open');
+}
+
+function setLang(code, label){
+  document.getElementById('langSelect').value = code;
+  document.querySelector('#langDD .dd-btn').innerText = label;
+  document.getElementById('langDD').classList.remove('open');
+}
+
+function setCrop(crop){
+  document.getElementById('crop').value = crop;
+  document.querySelector('#cropDD .dd-btn').innerText = crop;
+  document.getElementById('cropDD').classList.remove('open');
+}
+
+// Close on outside click
+document.addEventListener('click', (e)=>{
+  document.querySelectorAll('.dropdown').forEach(d=>{
+    if(!d.contains(e.target)) d.classList.remove('open');
+  });
+});
+
+</script>
+
+</body>
+</html>
